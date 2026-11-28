@@ -47,7 +47,7 @@ document.getElementById("next-page").addEventListener("click", () => {
 })
 
 function getStockRegion(code) {
-    if (code.startsWith("60") || code.startsWith("68")) {
+    if (code.startsWith("60") || code.startsWith("68") || code.startsWith("5")) {
         return "sh"
     } else {
         return "sz"
@@ -100,7 +100,7 @@ function getStockList() {
                 s += `<div id="${item.code}" class="item-list"><div><a onclick="get_stock_figure('${item.code}');">${item.name}</a><img id="hold-${item.code}" src="${prefix}/static/copy.svg" alt="" onclick="hold_stock('${item.code}', '${item.name}');" />${setFlag}</div><div><a onclick="get_stock_real_figure('${item.code}');">${item.code}</a><img id="copy-${item.code}" src="${prefix}/static/copy.svg" alt="" /></div>
                       <div>${item.pe_ttm ? item.pe_ttm : '-'}</div><div>${item.pb_ttm ? item.pb_ttm : '-'}</div><div>${item.dividend ? item.dividend + '%' : '-'}</div><div>${item.capital ? item.capital : '-'}</div>
                       <div><img id="shrink-${item.code}" src="${prefix}/static/shrink.svg" alt="" onclick="analysize_stock_ai('${item.code}', '${item.name}');" style="width:20px;" /></div>
-                      <div><a target="_blank" href="https://quote.eastmoney.com/concept/${getStockRegion(item.code)}${item.code}.html#chart-k-cyq">${item.region}</a></div><div>${item.industry}</div><div id="concept-${item.code}" onclick="show_concept('${item.code}');">${item.concept}</div></div>`;
+                      <div><a target="_blank" href="https://www.xueqiu.com/S/${getStockRegion(item.code)}${item.code}">${item.region}</a></div><div>${item.industry}</div><div id="concept-${item.code}" onclick="show_concept('${item.code}');">${item.concept}</div></div>`;
             })
             document.getElementsByClassName("list")[0].innerHTML = s;
             if (page === parseInt((data.total + pageSize -1) / pageSize)) {

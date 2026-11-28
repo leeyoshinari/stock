@@ -25,19 +25,19 @@ html {
     row-gap: 8px;
 }
 .header-filter:first-child {
-    flex: 7 1 0;
+    flex: 6 0 0;
 }
 .header-filter:last-child {
-    flex: 3 1 0;
+    flex: 2 0 0;
 }
 
 .header-filter>div>input {
     height: 28px;
-    width: 128px;
+    width: 110px;
 }
 .header-filter>div>select {
     height: 34px;
-    width: 135px;
+    width: 118px;
     appearance: none;
 }
 
@@ -52,7 +52,7 @@ html {
 }
 button {
     height: 30px;
-    width: 88px;
+    width: 70px;
     cursor: pointer;
 }
 a {
@@ -80,7 +80,7 @@ a {
 
 .item-headers {
     display: grid;
-    grid-template-columns: 1fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr 3fr;
+    grid-template-columns: 1fr 1fr 1fr 1fr 1fr 1fr 0.6fr 1fr 1fr 3fr;
     height: 36px;
     align-items: center;
     font-weight: bold;
@@ -101,7 +101,7 @@ a {
 
 .lists>div {
     display: grid;
-    grid-template-columns: 1fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr 3fr;
+    grid-template-columns: 1fr 1fr 1fr 1fr 1fr 1fr 0.6fr 1fr 1fr 3fr;
     align-items: center;
     height: 36px;
 }

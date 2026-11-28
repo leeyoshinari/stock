@@ -46,6 +46,14 @@ document.getElementById("next-page").addEventListener("click", () => {
     getStockList();
 })
 
+function getStockRegion(code) {
+    if (code.startsWith("60") || code.startsWith("68") || code.startsWith("5")) {
+        return "sh"
+    } else {
+        return "sz"
+    }
+}
+
 function getStockList() {
     let filter = document.getElementById("filter-by").value;
     let url = prefix + `/etf/list?pageSize=${pageSize}&page=${page}`;
@@ -73,7 +81,7 @@ function getStockList() {
                     setFlag = `<div><a onclick="set_etf('${item.code}', ${item.running === 1 ? 0 : 1});" style="margin-right:3%;">${item.running === 1 ? 'No' : 'Yes'}</a><a onclick="delete_etf('${item.code}');">删除</a></div>`;
                 }
                 s += `<div id="${item.code}" class="item-list"><div><a onclick="get_stock_figure('${item.code}');">${item.name}</a><img id="hold-${item.code}" src="${prefix}/static/copy.svg" alt="" onclick="hold_stock('${item.code}', '${item.name}');" /></div><div><a onclick="get_stock_real_figure('${item.code}');">${item.code}</a><img id="copy-${item.code}" src="${prefix}/static/copy.svg" alt="" /></div>
-                      <div><img id="analyzer-${item.code}" src="${prefix}/static/shrink.svg" alt="" onclick="analysize_stock_ai('${item.code}', '${item.name}');" style="width:20px;" /></div><div>${item.capital}</div><div>${item.fee}%</div><div><a onclick="show_ai_result('${item.code}', '${item.name}');">${item.create_time}</a></div><div onclick="show_top_stocks('${item.code}');">${item.industry}</div>${setFlag}<div id="stocks-${item.code}" style="display:none;">${JSON.stringify(item.stocks)}</div></div>`;
+                      <div><img id="analyzer-${item.code}" src="${prefix}/static/shrink.svg" alt="" onclick="analysize_stock_ai('${item.code}', '${item.name}');" style="width:20px;" /></div><div><a target="_blank" href="https://www.xueqiu.com/S/${getStockRegion(item.code)}${item.code}">${item.capital}</a></div><div>${item.fee}%</div><div><a onclick="show_ai_result('${item.code}', '${item.name}');">${item.create_time}</a></div><div onclick="show_top_stocks('${item.code}');">${item.industry}</div>${setFlag}<div id="stocks-${item.code}" style="display:none;">${JSON.stringify(item.stocks)}</div></div>`;
             })
             document.getElementsByClassName("list")[0].innerHTML = s;
             if (page === parseInt((data.total + pageSize -1) / pageSize)) {

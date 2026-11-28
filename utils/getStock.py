@@ -27,7 +27,7 @@ from utils.common import calc_MA, calc_macd, calc_kdj, get_past_date, real_trade
 from utils.common import queryByCodeForAI, get_holding, get_today_hold, getMarketCode
 from utils.queryStockHq import getStockHqFromTencent, getStockHqFromSina, getStockHqFromXueQiu
 from utils.metric import bollinger_bands, check_confirmation, detect_buy, detect_sell
-from utils.selectStock import getStockZhuLiFundOrder, getStockDivideData, getStockDetail
+from utils.selectStock import getStockZhuLiFundOrder, getStockDivideData, getStockDetailList, getStockDetail
 from utils.selectStock import getStockZhuLiFund, getStockZhuLiFundFromSina, getStockBanKuaiFromDOngCai
 from utils.etfData import getEtfInfoFromSH, getEtfInfoFromSZ, getEtfDetailFromDongCai, getHoldStockOfEtfFromTencent
 from utils.etfData import getEtfShareFromSH, getEtfShareFromSZ
@@ -866,7 +866,7 @@ async def update_stock_detail_capital():
             page = 1
             total_page = 80
             while page <= total_page:
-                res = await getStockDetail(page)
+                res = await getStockDetailList(page)
                 if page < 3:
                     total_page = int((res[0]['total'] + 59) / 60)
                 for r in res:
@@ -876,6 +876,15 @@ async def update_stock_detail_capital():
                 logger.info(f"当前进度 - {page} / {total_page}")
                 page += 1
                 await asyncio.sleep(5)
+
+            # 遗漏掉的code
+            rows: list[Detail] = await Detail.query().equal(day=current_day).is_null("capital").all()
+            for r in rows:
+                res = await getStockDetail(r.code)
+                await Detail.update((r.code, current_day), pe_ttm=res['pe_ttm'], pb_ttm=res['pb_ttm'], capital=res['capital'])
+                await Stock.update(r.code, pe_ttm=res['pe_ttm'], pb_ttm=res['pb_ttm'], capital=res['capital'], dividend=res['dividend_yield'])
+                logger.info(f"update stock pe_pb_capital_dividend - {r.code}, pe_ttm:{res['pe_ttm']}, pb_ttm:{res['pb_ttm']}, capital:{res['capital']}, dividend:{res['dividend_yield']}")
+                await asyncio.sleep(3)
 
     except:
         logger.error(traceback.format_exc())

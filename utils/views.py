@@ -134,7 +134,7 @@ async def queryByCode(code: str, userId: int = None) -> Result:
             'k': kdjk, 'd': kdjd, 'j': kdjj, 'boll_low': boll_low, 'premium': premium if isEtf else None
         }
         if not isEtf:
-            result.data.update({'region': st.region, 'concept': st.concept})
+            result.data.update({'region': st.region, 'concept': st.concept, 'total_capital': st.capital, 'pe_ttm': st.pe_ttm, 'pb_ttm': st.pb_ttm, 'dividend': st.dividend})
         result.total = len(result.data)
         logger.info(f"Query stock k-line success - code: {code}")
     except Exception as e:
