@@ -270,6 +270,17 @@ async def updateStockDetail(flag: int = 1):
                 page += 1
                 logger.info(f"总共 {total_batch} 批次, 当前是第 {page} 批次, 数量 {len(stockList)}...")
 
+            # 处理遗漏的未处理的数据
+            sub_query = Stock.query().equal(running=1).join(Detail.query().equal(day=current_day), lambda b: Stock.code == b.code, isouter=True, alias_name='b')
+            b = sub_query.join_alias('b')
+            stocks: list[Stock] = await sub_query.where_raw(b.code.is_(None)).all()
+            stockDict = {s.code: s.name . m for s in stocks}
+            result = await getStockFrom(stockDict)
+            if result:
+                result = await getStockFrom(result)
+                if result:
+                    _ = await getStockFrom(result)
+
             if flag != 123:
                 etfList = []
                 etfInfo: list[ETF] = await ETF.query().equal(running=1).all()
@@ -285,8 +296,6 @@ async def updateStockDetail(flag: int = 1):
 
                 # 更新主力流入数据
                 scheduler.add_job(updateStockFund, "date", run_date=datetime.now() + timedelta(seconds=10), misfire_grace_time=10)
-                # 获取股票数据，成交额、市值、市盈率、市净率
-                scheduler.add_job(update_stock_detail_capital, "date", run_date=datetime.now() + timedelta(seconds=12), misfire_grace_time=10)
         except:
             logger.error(traceback.format_exc())
 
@@ -880,10 +889,12 @@ async def update_stock_detail_capital():
             # 遗漏掉的code
             rows: list[Detail] = await Detail.query().equal(day=current_day).is_null("capital").all()
             for r in rows:
+                if r.code.startswith("1") or r.code.startswith("5"):
+                    continue
                 res = await getStockDetail(r.code)
                 await Detail.update((r.code, current_day), pe_ttm=res['pe_ttm'], pb_ttm=res['pb_ttm'], capital=res['capital'])
                 await Stock.update(r.code, pe_ttm=res['pe_ttm'], pb_ttm=res['pb_ttm'], capital=res['capital'], dividend=res['dividend_yield'])
-                logger.info(f"update stock pe_pb_capital_dividend - {r.code}, pe_ttm:{res['pe_ttm']}, pb_ttm:{res['pb_ttm']}, capital:{res['capital']}, dividend:{res['dividend_yield']}")
+                logger.info(f"update stock pe_pb_capital_dividend - {r.code} - {r.name}, pe_ttm:{res['pe_ttm']}, pb_ttm:{res['pb_ttm']}, capital:{res['capital']}, dividend:{res['dividend_yield']}")
                 await asyncio.sleep(3)
 
     except:

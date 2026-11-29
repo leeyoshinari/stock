@@ -12,6 +12,7 @@ from sqlalchemy import Column, Integer, Float, String, Text, ForeignKey, DateTim
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.sql import and_, or_
+from sqlalchemy.orm import aliased
 from sqlalchemy import func, select, delete, update as sa_update
 from datetime import datetime
 from settings import DB_URL, DB_POOL_SIZE
@@ -137,6 +138,8 @@ class BaseQueryBuilder:
         self._distinct = False
         self._distinct_on = []
         self._joins = []
+        self._join_aliases = {}
+        self._last_join_alias = None
         self._exists = None
         self._having = []
         self._for_update = False
@@ -371,16 +374,59 @@ class BaseQueryBuilder:
         self._offset = offset
         return self
 
-    def join(self, model, onclause, isouter=False):
+    def join(self, target, onclause, isouter=False, alias_name=None):
         '''
         await User.query().join(Order, User.id == Order.user_id).all()\n
         SELECT user.* FROM user JOIN order ON user.id = order.user_id;
 
         await User.query().join(Order, User.id == Order.user_id, isouter=True).all()\n
         SELECT user.* FROM user LEFT OUTER JOIN order ON user.id = order.user_id;
+
+        qb = Stock.query().equal(running=1).join(Detail.query().equal(day='20261127'), lambda b: Stock.code == b.code, isouter=True, alias_name='b')\n
+        b = qb.join_alias('b')\n
+        res = await qb.where_raw(b.code.is_(None)).all()\n
+        select a.* from (select * from stock where running=1) a left join (select * from detail where day='20261127') b on a.code=b.code where b.code is null;
+
+        qb = Stock.query().equal(running=1).join(Detail.query().equal(day='20261127'), lambda b: Stock.code == b.code, isouter=True, alias_name='b')\n
+        b = qb.join_alias('b')\n
+        res = await qb.select(Stock, b).where_raw(b.code.is_(None)).all()\n
+        for row in res:\n
+            stock_obj = row[0]\n
+            detail_obj = row[1]\n
+        select a.*, b.* from (select * from stock where running=1) a left join (select * from detail where day='20261127') b on a.code=b.code where b.code is null;
         '''
-        self._joins.append((model, onclause, isouter))
+        if isinstance(target, BaseQueryBuilder):
+            qb = target
+            name = alias_name or qb.model.__tablename__
+
+            sub = qb._build_select().subquery(name)
+            alias = aliased(qb.model, sub)
+
+            self._join_aliases[name] = alias
+            self._last_join_alias = alias
+
+            target = alias
+
+        elif alias_name is not None:
+            self._join_aliases[alias_name] = target
+            self._last_join_alias = target
+
+        if callable(onclause):
+            onclause = onclause(target)
+
+        if onclause is None:
+            raise ValueError("join 需要 onclause; BaseQueryBuilder 目标可自动根据外键推断")
+
+        self._joins.append((target, onclause, isouter))
         return self
+
+    def join_alias(self, name=None):
+        """
+        获取 join 出来的别名对象。
+        """
+        if name is None:
+            return self._last_join_alias
+        return self._join_aliases.get(name)
 
     def or_(self, *condition_dicts: dict):
         """
@@ -408,19 +454,6 @@ class BaseQueryBuilder:
             self._conditions.append(text(clause).bindparams(**params))
         else:
             self._conditions.append(clause)
-        return self
-
-    def where_exists(self, subquery):
-        '''
-        subq = Order.query().equal(user_id=User.id)._build_select()\n
-        await User.query().where_exists(subq).all()\n
-        SELECT * FROM user WHERE EXISTS (SELECT id FROM order WHERE order.user_id = user.id);
-        '''
-        self._conditions.append(exists(subquery))
-        return self
-
-    def where_not_exists(self, subquery):
-        self._conditions.append(not_(exists(subquery)))
         return self
 
     def having_count(self, column: str = "*", op: str = ">", value: Any = 0):
@@ -508,6 +541,14 @@ class BaseQueryBuilder:
 
         stmt = select(*columns)
 
+        # 先 join，后续 where 才能安全引用 join 出来的别名
+        if self._joins:
+            for model, onclause, isouter in self._joins:
+                if isouter:
+                    stmt = stmt.outerjoin(model, onclause)
+                else:
+                    stmt = stmt.join(model, onclause)
+
         if self._group_by and self._distinct:
             raise ValueError("distinct 和 group_by 不建议同时使用")
 
@@ -532,13 +573,6 @@ class BaseQueryBuilder:
             stmt = stmt.limit(self._limit)
         if self._offset is not None:
             stmt = stmt.offset(self._offset)
-
-        if self._joins:
-            for model, onclause, isouter in self._joins:
-                if isouter:
-                    stmt = stmt.outerjoin(model, onclause)
-                else:
-                    stmt = stmt.join(model, onclause)
 
         if self._for_update and self._for_update_opts:
             stmt = stmt.with_for_update(**self._for_update_opts)
