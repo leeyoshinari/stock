@@ -949,3 +949,13 @@ class Capital(Base, CRUDBase):
     available = Column(Float, nullable=False, comment="可用金额")
     hold = Column(Float, nullable=False, comment="持仓金额")
     campare = Column(Float, nullable=False, comment="对比沪深300指数价格")
+
+
+class GPS(Base, CRUDBase):
+    __tablename__ = 'gps'
+
+    time = Column(Integer, primary_key=True, nullable=False, comment="时间戳")
+    longitude = Column(Text, nullable=False, comment="经度")
+    latitude = Column(Text, nullable=False, comment="纬度")
+    accuracy = Column(Float, nullable=False, comment="精确度")
+    create_time = Column(DateTime, default=datetime.now)

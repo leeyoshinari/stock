@@ -232,3 +232,10 @@ class EtfInfoList(BaseModel):
         m = obj.update_time.strftime("%Y-%m-%d %H:%M:%S")
         return cls(code=obj.code, name=obj.name, running=obj.running, capital=obj.capital, industry=obj.industry, fee=obj.fee,
                    create_time=c, update_time=m, stocks=obj.stocks)
+
+
+class GPSModel(BaseModel):
+    time: int = None
+    longitude: float = None
+    latitude: float = None
+    accuracy: float = None

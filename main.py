@@ -164,6 +164,13 @@ class StockController(Controller):
             result = await views.getTradeData()
         return result
 
+    @post('/gps/set', summary="保存位置信息")
+    async def updateGps(self, request: Request, data: model.GPSModel) -> Result:
+        result = Result()
+        if checkout(request.headers.get('referered', '123')):
+            result = await views.setGps(data)
+        return result
+
     @get('/test')
     async def test(self, request: Request, idx: str, key: str, code: str) -> Result:
         result = Result()
@@ -192,7 +199,7 @@ class StockController(Controller):
         if idx == 'checkTradeDay':
             await getStock.checkTradeDay()              # 检查今天是否开市
         if idx == 'updateStockDetail':
-            await getStock.updateStockDetail()          # 更新股票数据, 并备份数据库
+            await getStock.updateStockDetail(int(code))          # 更新股票数据, 并备份数据库
         if idx == 'init_stock_data':
             await views.init_stock_data(code)           # 初始化股票数据
         if idx == 'init_stock_fund_data':

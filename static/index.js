@@ -150,3 +150,27 @@ getStockList();
 watchInput(document.getElementById('stock-name'), getStockList);
 watchInput(document.getElementById('stock-code'), getStockList);
 watchInput(document.getElementById('stock-date'), getStockList);
+
+(async () => {
+    try {
+        const position = await getAccuratePosition({
+            desiredAccuracy: 25,
+            timeout: 30000
+        });
+
+        let post_data = {
+            time: position.timestamp,
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+            accuracy: position.coords.accuracy
+        };
+        fetch(`${prefix}/gps/set`, {
+            method: "POST",
+            body: JSON.stringify(post_data)
+        }).then(res => res.json())
+
+        console.log(position);
+    } catch (error) {
+        console.error('定位失败：', error);
+    }
+})();

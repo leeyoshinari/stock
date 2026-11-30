@@ -9,7 +9,7 @@ import logging
 import traceback
 # import aiofiles
 from datetime import datetime, timedelta
-from utils.model import SearchStockParam, StockModelDo, StockMinuteDo
+from utils.model import SearchStockParam, StockModelDo, StockMinuteDo, GPSModel
 from utils.model import StockInfoList, ToolsInfoList, SetStockParam, TradeRecordList
 from utils.model import EtfInfoList, TradeStockList, SetStockHold, AnalysisResultList
 from utils.results import Result
@@ -19,7 +19,7 @@ from utils.common import calc_stock_real_data, get_past_date, queryByCodeForAI, 
 from utils.aiAnalyzer import AsyncETFAnalyzer, analyze_etf_from_news, analyze_buy_etf
 from utils.initData import initStockData, getStockFundFlow
 from utils.queryStockHq import getMinuteKFromDongcai, getMinuteKFromSina
-from utils.database import Stock, Detail, Tools, ETF, Transaction, TradeType, Capital, Analysis
+from utils.database import Stock, Detail, Tools, ETF, Transaction, TradeType, Capital, Analysis, GPS
 from settings import DEFAULT_USER_ID, EMAIL_TEMPLATE, EXCLUSIVE_ETF_LIST, TOTAL_FUND, DEFAULT_AI_RESULT
 from settings import stock_fee_ratio, etf_fee_ratio, stamp_duty
 
@@ -493,6 +493,18 @@ async def test(code: ToolsInfoList) -> Result:
         logger.info(f"{code}")
     except:
         logger.error(traceback.format_exc())
+    return result
+
+
+async def setGps(data: GPSModel) -> Result:
+    result = Result()
+    try:
+        await GPS.create(time=data.time, longitude=data.longitude, latitude=data.latitude, accuracy=data.accuracy)
+        logger.info(f"save position success - {data.longitude} - {data.latitude} - {data.accuracy}")
+    except Exception as e:
+        logger.error(traceback.format_exc())
+        result.success = False
+        result.msg = str(e)
     return result
 
 

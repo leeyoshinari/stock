@@ -274,7 +274,8 @@ async def updateStockDetail(flag: int = 1):
             sub_query = Stock.query().equal(running=1).join(Detail.query().equal(day=current_day), lambda b: Stock.code == b.code, isouter=True, alias_name='b')
             b = sub_query.join_alias('b')
             stocks: list[Stock] = await sub_query.where_raw(b.code.is_(None)).all()
-            stockDict = {s.code: s.name . m for s in stocks}
+            stockDict = {s.code: s.name for s in stocks}
+            logger.info(f"deal leak stock - {stockDict}")
             result = await getStockFrom(stockDict)
             if result:
                 result = await getStockFrom(result)
