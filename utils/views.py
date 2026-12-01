@@ -499,6 +499,7 @@ async def test(code: ToolsInfoList) -> Result:
 async def setGps(data: GPSModel) -> Result:
     result = Result()
     try:
+        # WGS84坐标系
         await GPS.create(time=data.time, longitude=data.longitude, latitude=data.latitude, accuracy=data.accuracy)
         logger.info(f"save position success - {data.longitude} - {data.latitude} - {data.accuracy}")
     except Exception as e:

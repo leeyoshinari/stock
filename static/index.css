@@ -65,14 +65,22 @@ a {
 }
 
 .item-header {
-    display: flex;
-    flex-direction: row;
-    height: 36px;
+    display: grid;
+    grid-template-columns: 2fr 1fr 0.5fr 0.5fr 0.5fr 1fr 1fr;
     align-items: center;
+    height: 36px;
     font-weight: bold;
 }
 
-.item-header>div {
+.hq-item-header {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr;
+    align-items: center;
+    height: 36px;
+    font-weight: bold;
+}
+
+.item-header>div, .hq-item-header>div {
     flex: 1;
     min-width: 0;
     text-align: center;
@@ -86,15 +94,21 @@ a {
     font-weight: bold;
 }
 
-.list {
+.list, .hq-list {
     display: flex;
     flex-direction: column;
 }
 
 .list>div {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: nowrap;
+    display: grid;
+    grid-template-columns: 2fr 1fr 0.5fr 0.5fr 0.5fr 1fr 1fr;
+    align-items: center;
+    height: 36px;
+}
+
+.hq-list>div {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr;
     align-items: center;
     height: 36px;
 }
@@ -116,19 +130,19 @@ a {
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
 }
 
-.list>div>div {
+.list>div>div, .hq-list>div>div {
     flex: 1;
     min-width: 0;
     text-align: center;
 }
 
-.list>div>div>a {
+.list>div>div>a, .hq-list>div>div>a {
     cursor: pointer;
     color: inherit;
     text-decoration: none;
 }
 
-.list>div>div>img {
+.list>div>div>img, .hq-list>div>div>img {
     cursor: pointer;
     width: 14px;
     margin-left: 4px;

@@ -231,8 +231,8 @@ method_list = [getStockFromTencentLocal, getStockFromTencentCloud, getStockFromT
 etf_method = [getEtfFromTencentLocal, getEtfFromTencentCloud]
 All_STOCK_DATA_SIZE = len(method_list)
 random.shuffle(method_list)
-stock_dispatcher = AsyncRoundRobinDispatcher(methods=method_list, max_retries=5, timeout=10, cooldown=100, name="Stock Dispatcher")
-etf_dispatcher = AsyncRoundRobinDispatcher(methods=etf_method, max_retries=5, timeout=10, cooldown=100, name="ETF Dispatcher")
+stock_dispatcher = AsyncRoundRobinDispatcher(methods=method_list, max_retries=5, timeout=30, cooldown=100, name="Stock Dispatcher")
+etf_dispatcher = AsyncRoundRobinDispatcher(methods=etf_method, max_retries=5, timeout=30, cooldown=100, name="ETF Dispatcher")
 
 
 async def getStockFrom(*args, **kwargs) -> dict[str, str]:
@@ -876,16 +876,19 @@ async def update_stock_detail_capital():
             page = 1
             total_page = 80
             while page <= total_page:
-                res = await getStockDetailList(page)
-                if page < 3:
-                    total_page = int((res[0]['total'] + 59) / 60)
-                for r in res:
-                    await Detail.update((r['code'], current_day), pe_ttm=r['pe_ttm'], pb_ttm=r['pb_ttm'], capital=r['capital'])
-                    await Stock.update(r['code'], pe_ttm=r['pe_ttm'], pb_ttm=r['pb_ttm'], capital=r['capital'], dividend=r['dividend_yield'])
-                    logger.info(f"update stock pe_pb_capital_dividend - {r['code']}, pe_ttm:{r['pe_ttm']}, pb_ttm:{r['pb_ttm']}, capital:{r['capital']}, dividend:{r['dividend_yield']}")
-                logger.info(f"当前进度 - {page} / {total_page}")
-                page += 1
-                await asyncio.sleep(5)
+                try:
+                    res = await getStockDetailList(page)
+                    if page < 3:
+                        total_page = int((res[0]['total'] + 59) / 60)
+                    for r in res:
+                        await Detail.update((r['code'], current_day), pe_ttm=r['pe_ttm'], pb_ttm=r['pb_ttm'], capital=r['capital'])
+                        await Stock.update(r['code'], pe_ttm=r['pe_ttm'], pb_ttm=r['pb_ttm'], capital=r['capital'], dividend=r['dividend_yield'])
+                        logger.info(f"update stock pe_pb_capital_dividend - {r['code']}, pe_ttm:{r['pe_ttm']}, pb_ttm:{r['pb_ttm']}, capital:{r['capital']}, dividend:{r['dividend_yield']}")
+                    logger.info(f"当前进度 - {page} / {total_page}")
+                    page += 1
+                    await asyncio.sleep(5)
+                except:
+                    logger.error(traceback.format_exc())
 
             # 遗漏掉的code
             rows: list[Detail] = await Detail.query().equal(day=current_day).is_null("capital").all()

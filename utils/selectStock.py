@@ -449,13 +449,13 @@ async def getStockDetailFromNetlify(code: str) -> dict:
 
 
 stockZhuLiFundList = [getStockZhuLiFundFromTencentLocal, getStockZhuLiFundFromDongCai, getStockZhuLiFundFromTencentCloud, getStockZhuLiFundFromTencentVercel, getStockZhuLiFundFromTencentNetlify]
-fund_dispatcher = AsyncRoundRobinDispatcher(methods=stockZhuLiFundList, max_retries=3, timeout=30, cooldown=120, name="ZhuLiFundDispatcher")
+fund_dispatcher = AsyncRoundRobinDispatcher(methods=stockZhuLiFundList, max_retries=3, timeout=60, cooldown=120, name="ZhuLiFundDispatcher")
 stockFundOrderList = [getStockZhuLiFundOrderFromTencentLocal, getStockZhuLiFundOrderFromTencentCloud, getStockZhuLiFundOrderFromTencentVercel, getStockZhuLiFundOrderFromTencentNetlify]
-fund_order_dispatcher = AsyncRoundRobinDispatcher(methods=stockFundOrderList, max_retries=3, timeout=30, cooldown=120, name="ZhuLiFundOrderDispatcher")
+fund_order_dispatcher = AsyncRoundRobinDispatcher(methods=stockFundOrderList, max_retries=3, timeout=60, cooldown=120, name="ZhuLiFundOrderDispatcher")
 stockDetailListList = [getStockDetailListFromLocal, getStockDetailListFromCloud, getStockDetailListFromVercel, getStockDetailListFromNetlify]
-stock_detail_list_dispatcher = AsyncRoundRobinDispatcher(methods=stockDetailListList, max_retries=3, timeout=30, cooldown=120, name="StockDetailListDispatcher")
+stock_detail_list_dispatcher = AsyncRoundRobinDispatcher(methods=stockDetailListList, max_retries=3, timeout=60, cooldown=120, name="StockDetailListDispatcher")
 stockDetailList = [getStockDetailFromLocal, getStockDetailFromCloud, getStockDetailFromVercel, getStockDetailFromNetlify]
-stock_detail_dispatcher = AsyncRoundRobinDispatcher(methods=stockDetailList, max_retries=3, timeout=30, cooldown=120, name="StockDetailDispatcher")
+stock_detail_dispatcher = AsyncRoundRobinDispatcher(methods=stockDetailList, max_retries=3, timeout=60, cooldown=120, name="StockDetailDispatcher")
 
 
 async def getStockZhuLiFund(*args, **kwargs) -> float:

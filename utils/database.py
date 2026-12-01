@@ -955,7 +955,7 @@ class GPS(Base, CRUDBase):
     __tablename__ = 'gps'
 
     time = Column(Integer, primary_key=True, nullable=False, comment="时间戳")
-    longitude = Column(Text, nullable=False, comment="经度")
-    latitude = Column(Text, nullable=False, comment="纬度")
+    longitude = Column(Text, nullable=False, comment="经度(WGS84坐标系)")
+    latitude = Column(Text, nullable=False, comment="纬度(WGS84坐标系)")
     accuracy = Column(Float, nullable=False, comment="精确度")
     create_time = Column(DateTime, default=datetime.now)

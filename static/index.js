@@ -66,7 +66,7 @@ function getStockList() {
                 s += `<div id="${item.code}" class="item-list" style="color:${color};"><div><a onclick="get_stock_figure('${item.code}');">${item.name}</a></div><div><a onclick="get_stock_real_figure('${item.code}');">${item.code}</a><img id="copy-${item.code}" src="${prefix}/static/copy.svg" alt="" /></div><div>${item.current_price}</div><div>${zhang.toFixed(2)}%</div><div>${zhen.toFixed(2)}%</div>
                       <div>${item.volume}</div><div>${item.qrr}</div><div>${item.turnover_rate}%</div><div>${item.fund.toFixed(0)}万</div></div>`;
             })
-            document.getElementsByClassName("list")[0].innerHTML = s;
+            document.getElementsByClassName("hq-list")[0].innerHTML = s;
             if (page === parseInt((data.total + pageSize -1) / pageSize)) {
                 document.getElementById("next-page").disabled = 'true';
             }
