@@ -795,7 +795,7 @@ async def buy_confirm():
             k_line = await queryByCodeForAI(r.code, limit=40)
             confirmed, buy_price = check_confirmation(k_line)
             if confirmed and buy_price is not None:
-                fee = max(buy_price * r.shares * stock_fee_ratio, 5)
+                fee = round(max(buy_price * r.shares * stock_fee_ratio, 5), 2)
                 await Transaction.update(r.id, price=buy_price, status=TradeType.RECD, fee=fee, create_time=time.strftime("%Y-%m-%d %H:%M:%S"))
                 available = available - (buy_price * r.shares + fee)
                 logger.info(f"buy stock {r.code} - {r.name} success, price: {buy_price}, shares: {r.shares}")
@@ -821,7 +821,7 @@ async def auto_sell():
             position = {'day': r.create_time.strftime("%Y%m%d"), 'code': r.code, 'name': r.name, 'price': r.price, 'shares': r.shares}
             res = detect_sell(k_line, position)
             if res:
-                fee = max(res['price'] * r.shares * stock_fee_ratio, 5) + res['price'] * r.shares * stamp_duty
+                fee = round(max(res['price'] * r.shares * stock_fee_ratio, 5) + res['price'] * r.shares * stamp_duty, 2)
                 await Transaction.create(code=r.code, name=r.name, status=TradeType.AIS, price=res['price'], shares=r.shares,
                                          fee=fee, flag=0, user_id=r.user_id)
                 available = available + (res['price'] * r.shares - fee)
@@ -898,7 +898,7 @@ async def update_stock_detail_capital():
                 res = await getStockDetail(r.code)
                 await Detail.update((r.code, current_day), pe_ttm=res['pe_ttm'], pb_ttm=res['pb_ttm'], capital=res['capital'])
                 await Stock.update(r.code, pe_ttm=res['pe_ttm'], pb_ttm=res['pb_ttm'], capital=res['capital'], dividend=res['dividend_yield'])
-                logger.info(f"update stock pe_pb_capital_dividend - {r.code} - {r.name}, pe_ttm:{res['pe_ttm']}, pb_ttm:{res['pb_ttm']}, capital:{res['capital']}, dividend:{res['dividend_yield']}")
+                logger.info(f"Reupdate stock pe_pb_capital_dividend - {r.code} - {r.name}, pe_ttm:{res['pe_ttm']}, pb_ttm:{res['pb_ttm']}, capital:{res['capital']}, dividend:{res['dividend_yield']}")
                 await asyncio.sleep(3)
 
     except:
