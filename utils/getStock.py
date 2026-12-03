@@ -875,8 +875,11 @@ async def update_stock_detail_capital():
         if current_day == time.strftime("%Y%m%d"):
             page = 1
             total_page = 80
+            error_times = 0
             while page <= total_page:
                 try:
+                    if error_times > 3:
+                        break
                     res = await getStockDetailList(page)
                     if page < 3:
                         total_page = int((res[0]['total'] + 59) / 60)
@@ -886,9 +889,11 @@ async def update_stock_detail_capital():
                         logger.info(f"update stock pe_pb_capital_dividend - {r['code']}, pe_ttm:{r['pe_ttm']}, pb_ttm:{r['pb_ttm']}, capital:{r['capital']}, dividend:{r['dividend_yield']}")
                     logger.info(f"当前进度 - {page} / {total_page}")
                     page += 1
-                    await asyncio.sleep(5)
+                    error_times = 0
                 except:
+                    error_times += 1
                     logger.error(traceback.format_exc())
+                await asyncio.sleep(5)
 
             # 遗漏掉的code
             rows: list[Detail] = await Detail.query().equal(day=current_day).is_null("capital").all()
