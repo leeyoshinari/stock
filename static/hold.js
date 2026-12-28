@@ -86,14 +86,18 @@ function get_stock_figure(code) {
                 figure.style.height = '';
                 figure.removeAttribute("_echarts_instance_");
                 figure.innerHTML = '';
+                let profit = '';
                 let isEtf = false;
+                if (data.data.shares) {
+                    profit = ` - 成本: ${data.data.cost}元, 数量: ${data.data.shares}股, 利润: ${data.data.profit}元`;
+                }
                 let region_str = ` - ${data.data.region}`;
                 if (code.startsWith("1") || code.startsWith("5")){
                     region_str = '';
                     isEtf = true;
                     figure.style.height = '520px';
                 }
-                let title = `${data.data.name} - ${code}${region_str} - ${data.data.industry}`;
+                let title = `${data.data.name} - ${code}${region_str} - ${data.data.industry}${profit}`;
                 let stockChart = echarts.init(figure);
                 plot_k_line(stockChart, isEtf, title, data.data.x, data.data.price, data.data.volume, data.data.ma_five, data.data.ma_ten, data.data.ma_twenty, data.data.qrr, data.data.diff, data.data.dea, data.data.macd, data.data.k, data.data.d, data.data.j, data.data.total_shares, data.data.premium, data.data.turnover_rate, data.data.fund, data.data.boll_up, data.data.boll_low, data.data.capital, data.data.coord);
                 document.getElementsByClassName("stock-chart")[0].style.display = "flex";

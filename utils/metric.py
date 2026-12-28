@@ -626,40 +626,40 @@ def backtest_all(all_data: dict, cfg: StrategyConfig = None):
     return all_trades
 
 
-def realtime_check(code: str, name: str, data: list[dict], positions: list[dict], cfg: StrategyConfig = None) -> Optional[dict[str, Any]]:
-    """
-    实时决策：传入最近40天数据，判断今天是否买入或卖出
+# def realtime_check(code: str, name: str, data: list[dict], positions: list[dict], cfg: StrategyConfig = None) -> Optional[dict[str, Any]]:
+#     """
+#     实时决策：传入最近40天数据，判断今天是否买入或卖出
 
-    参数:
-        code:      str - 股票代码
-        name:      str - 股票名称
-        data:      list[dict] - 最近40天K线（含今天）
-        positions: list[dict] - 该股票当前持仓 [{'day':..., 'price':..., 'shares':...}]
-        cfg:       StrategyConfig
+#     参数:
+#         code:      str - 股票代码
+#         name:      str - 股票名称
+#         data:      list[dict] - 最近40天K线（含今天）
+#         positions: list[dict] - 该股票当前持仓 [{'day':..., 'price':..., 'shares':...}]
+#         cfg:       StrategyConfig
 
-    返回:
-        dict - {'action': 'buy'/'sell'/'hold', 'detail': ...}
-    """
-    if cfg is None:
-        cfg = StrategyConfig()
+#     返回:
+#         dict - {'action': 'buy'/'sell'/'hold', 'detail': ...}
+#     """
+#     if cfg is None:
+#         cfg = StrategyConfig()
 
-    result = {'code': code, 'name': name, 'action': 'hold', 'detail': None}
+#     result = {'code': code, 'name': name, 'action': 'hold', 'detail': None}
 
-    # 如果有持仓，先检查是否卖出; 无持仓，则检查是否买入
-    if positions:
-        pos = positions[0]
-        sell = detect_sell(data, pos, cfg)
-        if sell is not None:
-            result['action'] = 'sell'
-            result['detail'] = sell
-        return result
-    else:
-        buy = detect_buy(data, cfg, positions)
-        if buy is not None:
-            result['action'] = 'buy'
-            result['detail'] = buy
-            return result
-        return None
+#     # 如果有持仓，先检查是否卖出; 无持仓，则检查是否买入
+#     if positions:
+#         pos = positions[0]
+#         sell = detect_sell(data, pos, cfg)
+#         if sell is not None:
+#             result['action'] = 'sell'
+#             result['detail'] = sell
+#         return result
+#     else:
+#         buy = detect_buy(data, cfg, positions)
+#         if buy is not None:
+#             result['action'] = 'buy'
+#             result['detail'] = buy
+#             return result
+#         return None
 
 
 def calc_metrics(trades):

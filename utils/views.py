@@ -5,22 +5,18 @@
 import time
 import json
 import logging
-# import asyncio
 import traceback
-# import aiofiles
-from datetime import datetime, timedelta
+from datetime import datetime
 from utils.model import SearchStockParam, StockModelDo, StockMinuteDo, GPSModel
-from utils.model import StockInfoList, ToolsInfoList, SetStockParam, TradeRecordList
+from utils.model import StockInfoList, SetStockParam, TradeRecordList, GPSList
 from utils.model import EtfInfoList, TradeStockList, SetStockHold, AnalysisResultList
 from utils.results import Result
 from utils.common import calc_stock_real_data, get_past_date, queryByCodeForAI, get_holding, get_today_hold
-# from utils.etfData import pre_filter_etf
-# from utils.scheduler import scheduler
-from utils.aiAnalyzer import AsyncETFAnalyzer, analyze_etf_from_news, analyze_buy_etf
+from utils.aiAnalyzer import AsyncETFAnalyzer
 from utils.initData import initStockData, getStockFundFlow
 from utils.queryStockHq import getMinuteKFromDongcai, getMinuteKFromSina
 from utils.database import Stock, Detail, Tools, ETF, Transaction, TradeType, Capital, Analysis, GPS
-from settings import DEFAULT_USER_ID, EMAIL_TEMPLATE, EXCLUSIVE_ETF_LIST, TOTAL_FUND, DEFAULT_AI_RESULT
+from settings import DEFAULT_USER_ID, TOTAL_FUND
 from settings import stock_fee_ratio, etf_fee_ratio, stamp_duty
 
 
@@ -487,21 +483,25 @@ async def getTradeData() -> Result:
     return result
 
 
-async def test(code: ToolsInfoList) -> Result:
-    result = Result()
-    try:
-        logger.info(f"{code}")
-    except:
-        logger.error(traceback.format_exc())
-    return result
-
-
 async def setGps(data: GPSModel) -> Result:
     result = Result()
     try:
         # WGS84坐标系
-        await GPS.create(time=data.time, longitude=data.longitude, latitude=data.latitude, accuracy=data.accuracy)
-        logger.info(f"save position success - {data.longitude} - {data.latitude} - {data.accuracy}")
+        await GPS.create(time=data.time, longitude=data.longitude, latitude=data.latitude, accuracy=data.accuracy, ip=data.ip)
+        logger.info(f"save position success - {data.longitude} - {data.latitude} - {data.accuracy} - {data.ip}")
+    except Exception as e:
+        logger.error(traceback.format_exc())
+        result.success = False
+        result.msg = str(e)
+    return result
+
+
+async def getGpsList(pageSize: int = 100) -> Result:
+    result = Result()
+    try:
+        gpsList = await GPS.query().order_by(GPS.time.desc()).limit(pageSize).all()
+        result.data = [GPSList.from_orm_format(f).model_dump() for f in gpsList]
+        logger.info("get GPS list success~")
     except Exception as e:
         logger.error(traceback.format_exc())
         result.success = False

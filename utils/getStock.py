@@ -824,6 +824,7 @@ async def auto_sell():
                 fee = round(max(res['price'] * r.shares * stock_fee_ratio, 5) + res['price'] * r.shares * stamp_duty, 2)
                 await Transaction.create(code=r.code, name=r.name, status=TradeType.AIS, price=res['price'], shares=r.shares,
                                          fee=fee, flag=0, user_id=r.user_id)
+                await Analysis.create(code=r.code, day=res['day'], content=json.dumps(res, ensure_ascii=False))
                 available = available + (res['price'] * r.shares - fee)
                 logger.info(f"sell stock {r.code} - {r.name} success, price: {res['price']}, shares: {r.shares}")
             await asyncio.sleep(2)
@@ -884,7 +885,6 @@ async def update_stock_detail_capital():
                     if page < 3:
                         total_page = int((res[0]['total'] + 59) / 60)
                     for r in res:
-                        await Detail.update((r['code'], current_day), pe_ttm=r['pe_ttm'], pb_ttm=r['pb_ttm'], capital=r['capital'])
                         await Stock.update(r['code'], pe_ttm=r['pe_ttm'], pb_ttm=r['pb_ttm'], capital=r['capital'], dividend=r['dividend_yield'])
                         logger.info(f"update stock pe_pb_capital_dividend - {r['code']}, pe_ttm:{r['pe_ttm']}, pb_ttm:{r['pb_ttm']}, capital:{r['capital']}, dividend:{r['dividend_yield']}")
                     logger.info(f"当前进度 - {page} / {total_page}")
@@ -894,17 +894,6 @@ async def update_stock_detail_capital():
                     error_times += 1
                     logger.error(traceback.format_exc())
                 await asyncio.sleep(5)
-
-            # 遗漏掉的code
-            rows: list[Detail] = await Detail.query().equal(day=current_day).is_null("capital").all()
-            for r in rows:
-                if r.code.startswith("1") or r.code.startswith("5"):
-                    continue
-                res = await getStockDetail(r.code)
-                await Detail.update((r.code, current_day), pe_ttm=res['pe_ttm'], pb_ttm=res['pb_ttm'], capital=res['capital'])
-                await Stock.update(r.code, pe_ttm=res['pe_ttm'], pb_ttm=res['pb_ttm'], capital=res['capital'], dividend=res['dividend_yield'])
-                logger.info(f"Reupdate stock pe_pb_capital_dividend - {r.code} - {r.name}, pe_ttm:{res['pe_ttm']}, pb_ttm:{res['pb_ttm']}, capital:{res['capital']}, dividend:{res['dividend_yield']}")
-                await asyncio.sleep(3)
 
     except:
         logger.error(traceback.format_exc())

@@ -13,7 +13,7 @@ from utils.model import StockModelDo
 from utils.database import Detail, ETF
 from utils.etfData import getHoldStockOfEtfFromTencent
 from utils.http_client import http, cffi_request
-from utils.common import getStockRegion, getStockRegionNum
+from utils.common import getStockRegion, getStockRegionNum, get_past_date
 
 
 logger = logging.getLogger(__name__)
@@ -323,7 +323,5 @@ async def initStockData(code: str, name: str):
         res = await getHoldStockOfEtfFromTencent('', code)
         await ETF.update(code, stocks=res)
         await updateEtfSharesHistory(code, factorList)  # update etf history shares with qfq
-    date_format = "%Y%m%d"
-    current_date = datetime.now()
-    past_date = current_date - timedelta(days=383)
-    await Detail.query().equal(code=code).less(day=past_date.strftime(date_format)).delete()
+    past_day = get_past_date()
+    await Detail.query().equal(code=code).less(day=past_day).delete()

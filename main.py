@@ -167,8 +167,14 @@ class StockController(Controller):
     @post('/gps/set', summary="保存位置信息")
     async def updateGps(self, request: Request, data: model.GPSModel) -> Result:
         result = Result()
+        data.ip = request.headers.get('x-real-ip', '127.0.0.1')
         if checkout(request.headers.get('referered', '123')):
             result = await views.setGps(data)
+        return result
+
+    @get('/gps/list', summary="保存位置信息")
+    async def getGpsList(self, request: Request) -> Result:
+        result = await views.getGpsList()
         return result
 
     @get('/test')
@@ -239,12 +245,17 @@ async def hold_list(request: Request) -> Template:
     return Template("hold.html", context={'prefix': PREFIX})
 
 
+@get("/gps")
+async def gps_list(request: Request) -> Template:
+    return Template("gps.html", context={'prefix': PREFIX})
+
+
 @get("/")
 async def home(request: Request) -> Template:
     return Template("home.html", context={'prefix': PREFIX})
 
 
-route_handlers = [Router(path=PREFIX, route_handlers=[StockController]), Router(path='', route_handlers=[home, index, recommend, stock_list, etf_list, topic_list, hold_list])]
+route_handlers = [Router(path=PREFIX, route_handlers=[StockController]), Router(path='', route_handlers=[home, index, recommend, stock_list, etf_list, topic_list, hold_list, gps_list])]
 
 
 @asynccontextmanager

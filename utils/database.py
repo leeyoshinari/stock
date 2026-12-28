@@ -871,9 +871,6 @@ class Detail(Base, CRUDBase):
     fund = Column(Float, nullable=True, comment="主力资金")
     boll_up = Column(Float, nullable=True, comment="Boll up")
     boll_low = Column(Float, nullable=True, comment="Boll low")
-    pe_ttm = Column(Float, nullable=True, comment="市盈率(TTM)")
-    pb_ttm = Column(Float, nullable=True, comment="市净率(TTM)")
-    capital = Column(Float, nullable=True, comment="总市值(亿)")
     create_time = Column(DateTime, default=datetime.now)
     update_time = Column(DateTime, default=datetime.now, onupdate=datetime.now)
 
@@ -958,4 +955,5 @@ class GPS(Base, CRUDBase):
     longitude = Column(Text, nullable=False, comment="经度(WGS84坐标系)")
     latitude = Column(Text, nullable=False, comment="纬度(WGS84坐标系)")
     accuracy = Column(Float, nullable=False, comment="精确度")
+    ip = Column(String(16), nullable=False, comment="ip地址")
     create_time = Column(DateTime, default=datetime.now)

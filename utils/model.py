@@ -65,12 +65,12 @@ class StockDataList(BaseModel):
     max_price: float = None
     min_price: float = None
     volume: int = None
-    turnover_rate: float = None
+    turnover_rate: Optional[float] = None
     fund: Optional[float] = None
     ma_five: float = None
     ma_ten: float = None
     ma_twenty: float = None
-    qrr: float = None
+    qrr: Optional[float] = None
     diff: float = None
     dea: float = None
     k: float = None
@@ -239,3 +239,20 @@ class GPSModel(BaseModel):
     longitude: float = None
     latitude: float = None
     accuracy: float = None
+    ip: Optional[str] = None
+
+
+class GPSList(BaseModel):
+    time: int
+    longitude: float
+    latitude: float
+    accuracy: float
+    create_time: str
+    ip: Optional[str] = None
+
+    class Config:
+        from_attributes = True
+
+    @classmethod
+    def from_orm_format(cls, obj):
+        return cls(time=obj.time, longitude=obj.longitude, latitude=obj.latitude, accuracy=round(obj.accuracy, 2), ip=obj.ip, create_time=obj.create_time.strftime("%Y-%m-%d %H:%M:%S"))
