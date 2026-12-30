@@ -10,7 +10,7 @@
     <style>
         .item-header {
             display: grid;
-            grid-template-columns: 1fr 1fr 1fr 1fr 0.5fr 0.5fr;
+            grid-template-columns: 1fr 1fr 1fr 1fr 0.5fr 1fr 0.5fr;
             align-items: center;
             height: 36px;
             font-weight: bold;
@@ -26,7 +26,7 @@
         }
         .list>div {
             display: grid;
-            grid-template-columns: 1fr 1fr 1fr 1fr 0.5fr 0.5fr;
+            grid-template-columns: 1fr 1fr 1fr 1fr 0.5fr 1fr 0.5fr;
             align-items: center;
             height: 36px;
         }
@@ -55,6 +55,7 @@
                 <div>经度</div>
                 <div>纬度</div>
                 <div>精度</div>
+                <div>IP</div>
                 <div></div>
             </div>
             <div class="list"></div>
@@ -71,7 +72,7 @@
             let s = "";
             data.data.forEach(item => {
                 s += `<div id="${item.time}" class="item-list"><div>${item.create_time}</div><div>${item.time}</div><div>${item.longitude}</div><div>${item.latitude}</div>
-                <div>${item.accuracy}</div><div><a href="https://jingweiduchaxundingwei.com/#lng=${item.longitude}&lat=${item.latitude}&system=wgs84" target="_blank">查看</a></div></div>`;
+                <div>${item.accuracy}</div><div><a href="https://ip.chinaz.com/${item.ip}" target="_blank">${item.ip}</a></div><div><a href="https://jingweiduchaxundingwei.com/#lng=${item.longitude}&lat=${item.latitude}&system=wgs84" target="_blank">查看</a></div></div>`;
             })
             document.getElementsByClassName("list")[0].innerHTML = s;
         })

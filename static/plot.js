@@ -459,6 +459,17 @@ function plot_k_line(myChart, isEtf, title, x, price, volume, ma5, ma10, ma20, q
       itemStyle: { color: 'purple' }
     });
   }
+  option.yAxis.push({ gridIndex: 0, show: false });   // 隐藏 y 轴，不影响价格刻度
+  option.series.push({
+    name: '涨幅(%)',
+    type: 'line',
+    xAxisIndex: 0,
+    yAxisIndex: option.yAxis.length - 1,
+    data: price.map(p => p[4]),
+    symbol: 'none',
+    lineStyle: { opacity: 0 },
+    emphasis: { disabled: true }  // ECharts ≥ 5.3 可加上，彻底禁掉高亮
+  });
   option && myChart.setOption(option, true);
 };
 

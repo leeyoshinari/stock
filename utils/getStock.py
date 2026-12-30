@@ -373,6 +373,19 @@ async def updateStockFund():
             await asyncio.sleep(5)
             await checkUpdateStockFund()  # 更新漏网数据，如果有
 
+            # 更新 last_price 为空的数据
+            stocks = await Detail.query().select("code").less(last_price=0.1).group_by("code").all()
+            for s in stocks:
+                details: list[Detail] = await Detail.query().equal(code=s[0]).order_by(Detail.day.asc()).all()
+                pre_price = details[0].current_price
+                for d in details:
+                    if d.last_price > 0:
+                        continue
+                    else:
+                        await Detail.update((d.code, d.day), last_price=pre_price)
+                    pre_price = d.current_price
+                    logger.info(f"update 'last_price' success, {d.code} - {d.day}")
+
             # 备份数据库
             db_path = os.path.join(BASE_PATH, 'sqlite3.db')
             zip_path = os.path.join(BACKUP_PATH, f'db.{day}.zip')

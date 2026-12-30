@@ -38,8 +38,7 @@ async def queryByCode(code: str, userId: int = None) -> Result:
         stockInfo: list[Detail] = await Detail.query().equal(code=code).order_by(Detail.day.asc()).all()
         if day == stockInfo[-1].day and current_time > "09:30:00" and current_time < "15:30:00" and current_day == day:
             stockInfo.pop()
-        data = [[getattr(row, k) for k in ['open_price', 'current_price', 'min_price', 'max_price', 'volume', 'qrr', 'emas', 'emal', 'dea', 'turnover_rate', 'fund']] for row in stockInfo]
-        bollinger = []
+        data = [[row.open_price, row.current_price, row.min_price, row.max_price, round((row.current_price - row.last_price) / row.last_price * 100, 2)] for row in stockInfo]
         x = []
         volume = []
         qrr = []
@@ -59,29 +58,28 @@ async def queryByCode(code: str, userId: int = None) -> Result:
         boll_up = []
         boll_low = []
         capital = []
-        for index, d in enumerate(data):
-            bollinger.append(d[1])
-            x.append(stockInfo[index].day)
-            volume.append(d[4])
-            qrr.append(d[5])
-            ma_five.append(stockInfo[index].ma_five)
-            ma_ten.append(stockInfo[index].ma_ten)
-            ma_twenty.append(stockInfo[index].ma_twenty)
-            turnover_rate.append(d[9])
-            fund.append(d[10])
-            diff_x = d[6] - d[7]
-            macd_x = (diff_x - d[8]) * 2
+        for d in stockInfo:
+            x.append(d.day)
+            volume.append(d.volume)
+            qrr.append(d.qrr)
+            ma_five.append(d.ma_five)
+            ma_ten.append(d.ma_ten)
+            ma_twenty.append(d.ma_twenty)
+            turnover_rate.append(d.turnover_rate)
+            fund.append(d.fund)
+            diff_x = (d.emas) - (d.emal)
+            macd_x = (diff_x - (d.dea)) * 2
             diff.append(round(diff_x, 3))
-            dea.append(round(d[8], 3))
+            dea.append(round((d.dea), 3))
             macd.append(round(macd_x, 3))
-            kdjk.append(round(stockInfo[index].kdjk, 3))
-            kdjd.append(round(stockInfo[index].kdjd, 3))
-            kdjj.append(round(stockInfo[index].kdjj, 3))
-            total_shares.append(round(stockInfo[index].shares, 2) if isEtf else None)
-            premium.append(round(stockInfo[index].premium, 2) if isEtf else None)
-            capital.append(round(stockInfo[index].current_price * stockInfo[index].shares, 2) if isEtf else None)
-            boll_up.append(stockInfo[index].boll_up)
-            boll_low.append(stockInfo[index].boll_low)
+            kdjk.append(round(d.kdjk, 3))
+            kdjd.append(round(d.kdjd, 3))
+            kdjj.append(round(d.kdjj, 3))
+            total_shares.append(round(d.shares, 2) if isEtf else None)
+            premium.append(round(d.premium, 2) if isEtf else None)
+            capital.append(round(d.current_price * d.shares, 2) if isEtf else None)
+            boll_up.append(d.boll_up)
+            boll_low.append(d.boll_low)
         if isEtf:
             st: ETF = await ETF.get_one(code)
         else:
@@ -98,7 +96,7 @@ async def queryByCode(code: str, userId: int = None) -> Result:
             stockDo: dict = await calc_stock_real_data(code)
             if stockDo:
                 x.append(day)
-                data.append([stockDo['open_price'], stockDo['current_price'], stockDo['min_price'], stockDo['max_price'], stockDo['volume'], stockDo['qrr'], 0, 0, stockDo['dea'], stockDo['turnover_rate'], stockDo['fund']])
+                data.append([stockDo['open_price'], stockDo['current_price'], stockDo['min_price'], stockDo['max_price'], round((stockDo['current_price'] - stockDo['last_price']) / stockDo['last_price'] * 100, 2)])
                 volume.append(stockDo['volume'])
                 qrr.append(stockDo['qrr'])
                 turnover_rate.append(stockDo['turnover_rate'])

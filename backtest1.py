@@ -27,7 +27,7 @@ def init_worker(all_data):
 # 单只股票回测
 # ============================================================
 
-def run_backtest(datas, params):
+def run_backtest(code, datas, params):
     """
     对单只股票进行回测。
 
@@ -76,7 +76,6 @@ def run_backtest(datas, params):
         if position['shares'] == 0:
             total_trade_list += trade_records
             trade_records = []
-        buy_list = [d for d in trade_records if d['status'] == 'buy']
 
         # 包含当天K线
         data = datas[idx - high_lookback: idx]
@@ -117,7 +116,7 @@ def run_backtest(datas, params):
 
         # 2. 根据当前阶段判断操作
         if not trade_records:
-            buy = should_buy(data, params)
+            buy = should_buy(code, data, params)
             if buy and buy['shares'] > 0:
                 trade_records.append({
                     'create_time': day,
@@ -126,30 +125,6 @@ def run_backtest(datas, params):
                     'status': 'buy',
                     'reason': buy.get('reason', 'base_buy'),
                     'stage': 1
-                })
-
-        elif len(buy_list) == 1:
-            add = should_add_pullback(data, trade_records, position, params)
-            if add and add['shares'] > 0:
-                trade_records.append({
-                    'create_time': day,
-                    'price': add['price'],
-                    'shares': add['shares'],
-                    'status': 'buy',
-                    'reason': add.get('reason', 'pullback_add'),
-                    'stage': 2
-                })
-
-        elif len(buy_list) == 2:
-            add = should_add_breakout(data, trade_records, position, params)
-            if add and add['shares'] > 0:
-                trade_records.append({
-                    'create_time': day,
-                    'price': add['price'],
-                    'shares': add['shares'],
-                    'status': 'buy',
-                    'reason': add.get('reason', 'breakout_add'),
-                    'stage': 3
                 })
 
     # 回测结束时，如果还有持仓，按最后一天收盘价强制平仓，方便统计
@@ -249,7 +224,7 @@ def run_param_block(param_list):
             name = stock_info.get('name', code)
             data = stock_info.get('data', [])
 
-            stats, trade_records = run_backtest(data, combo_params)
+            stats, trade_records = run_backtest(code, data, combo_params)
 
             if trade_records:
                 stock_results.append({
@@ -431,13 +406,14 @@ if __name__ == '__main__':
     mp.freeze_support()
 
     param_grid = {
-        'm_drop_days': [7, 8, 9],
-        'lookback_days': [2, 3],
-        'shallow_drop_pct': [0.15, 0.2, 0.25, 0.3],
-        'buy_qrr_threshold': [1.1, 1.2, 1.3],
-        'pullback_shrink_qrr_min': [0.5, 0.6, 0.7],
+        'm_drop_days': [7, 8],
+        'lookback_days': [3],
+        'up_shadow_ratio': [0.4, 0.6, 0.8],
+        'shallow_drop_pct': [0.15],
+        'buy_qrr_threshold': [1.1, 1.2],
         'low_shrink_days': [3, 4, 5],
-        'pullback_shrink_days': [2, 3]
+        'default_hold_days': [2, 3, 4],
+        'default_loss_pct': [0.02, 0.03, 0.04]
     }
 
     with open('stockai.txt', 'r', encoding='utf-8') as f:

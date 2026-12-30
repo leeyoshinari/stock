@@ -5,10 +5,7 @@ from typing import Optional
 
 # 默认策略参数
 DEFAULT_PARAMS = {
-    # 资金设置
-    'base_amount': 10000,              # 底仓金额
-    'pullback_amount': 10000,          # 回踩加仓金额
-    'breakout_amount': 20000,          # 突破加仓金额
+    'base_amount': 10000,    # 底仓金额
 
     # 底仓买入：连续下跌条件
     'm_drop_days': 9,
@@ -19,25 +16,21 @@ DEFAULT_PARAMS = {
     # 下跌幅度分类
     # 硬止损点
     'max_loss_pct': 0.1,
+    # 当买入后 default_hold_days 天内跌幅在5%以内，以跌幅 default_loss_pct 作为止损点
+    'default_hold_days': 4,
+    'default_loss_pct': 0.03,
     # 从最近高点下跌幅度 <= shallow_drop_pct，认为回调幅度不大，要求站上5日线；
     'shallow_drop_pct': 0.15,
 
     # 底仓买入量比阈值
     'buy_qrr_threshold': 1.1,
+    # 上影线占比
+    'up_shadow_ratio': 0.4,
 
     # 底仓买入前：最近最低点往前持续缩量
     # 判断最低点当天、最低点前1天、最低点前2天是否持续缩量。
     'low_shrink_days': 3,
     'low_shrink_qrr_threshold': 1.0,
-
-    # 回踩加仓：底仓买入之后持续缩量
-    # 判断最近 pullback_shrink_days 天是否持续缩量，
-    # 并且这些缩量日必须发生在首笔底仓之后。
-    'pullback_shrink_days': 2,
-    'pullback_shrink_qrr_min': 0.5,
-
-    # 突破加仓
-    'breakout_qrr_threshold': 1.3,
 
     # 止损
     'trailing_drawdown_pct': 0.03,     # 盈利超过5%后, 从最高价回撤3%止盈
@@ -146,30 +139,6 @@ def low_shrink_before_ok(data: list[dict], params: dict) -> bool:
     return True
 
 
-def pullback_shrink_after_entry_ok(data: list[dict], first_entry_idx: int, params: dict) -> bool:
-    """
-    回踩加仓前：底仓买入之后持续缩量下跌。
-
-    逻辑：首笔底仓日期 pullback_shrink_days 天内持续缩量下跌；
-    """
-    # 买入底仓后，持续缩量下跌的天数
-    index = 0
-    for i in range(first_entry_idx + 1, len(data) - 1):
-        if data[i]['current_price'] >= data[i]['last_price'] or data[i]['qrr'] >= data[i - 1]['qrr']:
-            return False
-        index += 1
-
-    # 持续缩量下跌天数至少2天，最多 pullback_shrink_days 天
-    if index > params['pullback_shrink_days'] or index < 1:
-        return False
-
-    # 缩量下跌最后一天的量比 < pullback_shrink_qrr_min
-    if data[-1]['qrr'] > params['pullback_shrink_qrr_min']:
-        return False
-
-    return True
-
-
 def calc_stop_loss(data: list[dict], trade_records: list[dict], cost_price: float, params: dict) -> float:
     """
     根据当前未平仓交易记录计算止损位。止损位取所有止损位中的最大值，因为止损位只能上移，不能下调。
@@ -180,6 +149,7 @@ def calc_stop_loss(data: list[dict], trade_records: list[dict], cost_price: floa
     """
     entry_indices = [find_date_index(data, d['create_time']) for d in trade_records]
     stops = [0]
+    hold_days = 0
 
     # 硬止损
     max_loss_stop = cost_price * (1.0 - params['max_loss_pct'])
@@ -195,24 +165,17 @@ def calc_stop_loss(data: list[dict], trade_records: list[dict], cost_price: floa
             if data[i]['current_price'] < low:
                 low = data[i]['current_price']
         stops.append(low)
+        hold_days = len(data) - first_idx - 1
+    else:
+        return 0.0
 
-    # 回踩加仓日的低点作为止损点
-    if len(entry_indices) >= 2:
-        pullback_idx = entry_indices[1]
-        stops.append(data[pullback_idx]['min_price'])
-
-    # 突破加仓日的低点作为止损点
-    if len(entry_indices) >= 3:
-        breakout_idx = entry_indices[2]
-        stops.append(data[breakout_idx]['min_price'])
-
-    # 移动止损, 盈利大于5%时, 从最高点回撤3%作为止损位
+    # 移动止损, 盈利大于5%时, 从最高点回撤3%作为止损位; 盈利在 2% ～ 5% 之间, 从最高价回撤1.5%止盈
     highest = data[first_idx]['max_price']
     for i in range(first_idx, len(data)):
         if data[i]['max_price'] > highest:
             highest = data[i]['max_price']
 
-    highest_profit_pct = (highest - cost_price) / cost_price if cost_price > 0 else -99
+    highest_profit_pct = (data[-1]['current_price'] - cost_price) / cost_price if cost_price > 0 else -99
     if highest_profit_pct >= 0.05:
         trailing_stop = highest * (1.0 - params['trailing_drawdown_pct'])
         stops.append(trailing_stop)
@@ -220,10 +183,16 @@ def calc_stop_loss(data: list[dict], trade_records: list[dict], cost_price: floa
         trailing_stop = highest * (1.0 - params['trailing_drawdown_low_pct'])
         stops.append(trailing_stop)
 
+    # 如果连续多天阴跌, 则直接更新止损位
+    if hold_days >= params['default_hold_days']:
+        profit_tmp = (data[-1]['current_price'] - cost_price) / cost_price if cost_price > 0 else -99
+        if profit_tmp < 0 and profit_tmp > -0.05:
+            stops.append(highest * (1.0 - params['default_loss_pct']))
+
     return round(max(stops), 2)
 
 
-def should_buy(data: list[dict], params: dict) -> Optional[dict]:
+def should_buy(code: str, data: list[dict], params: dict) -> Optional[dict]:
     """
     判断当天是否买入底仓。
 
@@ -244,8 +213,14 @@ def should_buy(data: list[dict], params: dict) -> Optional[dict]:
     if day['current_price'] <= day['last_price']:
         return None
 
-    # 一字板 或者 上影线太长
-    if day['max_price'] == day['min_price'] or (day['max_price'] - day['current_price']) / (day['max_price'] - day['min_price']) > 0.4:
+    # 涨停板
+    max_up_ratio = 0.098
+    if code.startswith("30") or code.startswith("68"):
+        max_up_ratio = 0.198
+    if (day['current_price'] - day['last_price']) / day['last_price'] > max_up_ratio:
+        return None
+    # 上影线太长
+    if day['max_price'] - day['min_price'] == 0 or (day['max_price'] - day['current_price']) / (day['max_price'] - day['min_price']) > params['up_shadow_ratio']:
         return None
 
     # 必须放量
@@ -278,109 +253,11 @@ def should_buy(data: list[dict], params: dict) -> Optional[dict]:
         return None
 
     # 计算底仓股数
-    shares = int(round(params['pullback_amount'] / (day['current_price'] * 100), 0) * 100)
+    shares = int(round(params['base_amount'] / (day['current_price'] * 100), 0) * 100)
 
     return {
         'action': 'buy',
         'reason': 'buy',
-        'price': day['current_price'],
-        'shares': shares
-    }
-
-
-def should_add_pullback(data: list[dict], trade_records: list[dict], position: dict, params: dict) -> Optional[dict]:
-    """
-    判断当天是否回踩加仓。
-    """
-    # 从交易记录中找出买入的次数, 必须建底仓后才会回踩加仓
-    trade_list = [d for d in trade_records if d['status'] == 'buy']
-    if len(trade_list) != 1:
-        return None
-
-    first_idx = find_date_index(data, trade_records[0]['create_time'])
-    day = data[-1]
-
-    # 当天必须上涨，避免接放量下跌
-    if day['current_price'] <= day['last_price']:
-        return None
-
-    # 如果当天已经跌破止损，不能加仓
-    stop_loss = calc_stop_loss(data, trade_records, position['price'], params)
-    if stop_loss is not None and day['min_price'] <= stop_loss:
-        return None
-
-    # 站稳：收盘价必须重新站上均线
-    if day['current_price'] <= day['ma_five']:
-        return None
-
-    # 底仓买入之后最近几天持续缩量下跌
-    if not pullback_shrink_after_entry_ok(data, first_idx, params):
-        return None
-
-    # MACD柱必须变大
-    today_hist = day['diff'] - day['dea']
-    yesterday_hist = data[-2]['diff'] - data[-2]['dea']
-    if today_hist <= yesterday_hist:
-        return None
-
-    # 计算回踩加仓股数
-    shares = int(round(params['pullback_amount'] / (day['current_price'] * 100), 0) * 100)
-
-    return {
-        'action': 'buy',
-        'reason': 'pullback_add',
-        'price': day['current_price'],
-        'shares': shares
-    }
-
-
-def should_add_breakout(data: list[dict], trade_records: list[dict], position: dict, params: dict) -> Optional[dict]:
-    """
-    判断当天是否突破加仓。
-
-    突破加仓条件：
-        1. 当前已经完成底仓 + 回踩加仓；
-        2. 不能在回踩加仓当天继续突破加仓；
-        3. 当天上涨；
-        4. 突破布林上轨或20日均线；
-        5. 突破放量；
-        6. 当天 MACD 柱大于前一天；
-        7. 当天没有跌破止损。
-    """
-    trade_list = [d for d in trade_records if d['status'] == 'buy']
-    if len(trade_list) != 2:
-        return None
-
-    day = data[-1]
-    # 当天必须上涨
-    if day['current_price'] <= day['last_price']:
-        return None
-
-    # 必须放量突破
-    if day['qrr'] < params['breakout_qrr_threshold']:
-        return None
-
-    # 突破布林上轨
-    if day['current_price'] < day['boll_up']:
-        return None
-
-    # MACD柱必须变大
-    today_hist = day['diff'] - day['dea']
-    yesterday_hist = data[-2]['diff'] - data[-2]['dea']
-    if today_hist <= yesterday_hist:
-        return None
-
-    # 如果当天已经跌破止损，不能加仓
-    stop_loss = calc_stop_loss(data, trade_records, position['price'], params)
-    if stop_loss is not None and day['min_price'] <= stop_loss:
-        return None
-
-    # 计算突破加仓股数
-    shares = int(round(params['pullback_amount'] / (day['current_price'] * 100), 0) * 100)
-
-    return {
-        'action': 'buy',
-        'reason': 'breakout_add',
         'price': day['current_price'],
         'shares': shares
     }
@@ -420,7 +297,7 @@ def should_sell(data: list[dict], trade_records: list[dict], position: dict, par
     return None
 
 
-def evaluate_today(data: list[dict], trade_records: list[dict], position: dict, params: dict):
+def evaluate_today(code: str, data: list[dict], trade_records: list[dict], position: dict, params: dict):
     """
     实盘每天只给截至当天的数据列表。 该函数根据最后一天数据判断今天应该执行什么操作。
     """
@@ -442,7 +319,7 @@ def evaluate_today(data: list[dict], trade_records: list[dict], position: dict, 
 
     # 空仓，判断底仓买入
     if not trade_records:
-        buy = should_buy(data, params)
+        buy = should_buy(code, data, params)
         if buy and buy['shares'] > 0:
             new_record = {
                 'create_time': day['day'],
@@ -459,42 +336,6 @@ def evaluate_today(data: list[dict], trade_records: list[dict], position: dict, 
             return buy
 
         return {'action': 'hold'}
-
-    # 只有底仓，判断回踩加仓
-    if trade_records:
-        add = should_add_pullback(data, trade_records, position, params)
-        if add and add['shares'] > 0:
-            new_record = {
-                'create_time': day['day'],
-                'price': add['price'],
-                'shares': add['shares'],
-                'status': 'buy'
-            }
-
-            # 用加仓后的交易记录重新计算持仓
-            new_position = calc_position(trade_records + [new_record])
-            # 用加仓后的持仓重新计算止损位
-            new_stop_loss = calc_stop_loss(data, trade_records, new_position['price'], params)
-            add['stop_loss'] = new_stop_loss
-            return add
-
-    # 已有底仓和回踩仓，判断突破加仓
-    if trade_records:
-        add = should_add_breakout(data, trade_records, position, params)
-        if add and add['shares'] > 0:
-            new_record = {
-                'create_time': day['day'],
-                'price': add['price'],
-                'shares': add['shares'],
-                'status': 'buy'
-            }
-
-            # 用加仓后的交易记录重新计算持仓
-            new_position = calc_position(trade_records + [new_record])
-            # 用加仓后的持仓重新计算止损位
-            new_stop_loss = calc_stop_loss(data, new_position, params)
-            add['stop_loss'] = new_stop_loss
-            return add
 
     # 已经满三笔仓位，不再加仓，只等待卖出
     return {'action': 'hold', 'stop_loss': current_stop_loss}
