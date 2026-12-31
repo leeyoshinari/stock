@@ -27,7 +27,7 @@ from utils.common import calc_MA, calc_macd, calc_kdj, get_past_date, real_trade
 from utils.common import queryByCodeForAI, get_holding, get_today_hold, getMarketCode
 from utils.queryStockHq import getStockHqFromTencent, getStockHqFromSina, getStockHqFromXueQiu
 from utils.metric import bollinger_bands, check_confirmation, detect_buy, detect_sell
-from utils.selectStock import getStockZhuLiFundOrder, getStockDivideData, getStockDetailList, getStockDetail
+from utils.selectStock import getStockZhuLiFundOrder, getStockDivideData, getStockDetailList, getStockDetail, getXueQiuCookie
 from utils.selectStock import getStockZhuLiFund, getStockZhuLiFundFromSina, getStockBanKuaiFromDOngCai
 from utils.etfData import getEtfInfoFromSH, getEtfInfoFromSZ, getEtfDetailFromDongCai, getHoldStockOfEtfFromTencent
 from utils.etfData import getEtfShareFromSH, getEtfShareFromSZ
@@ -906,6 +906,7 @@ async def update_stock_detail_capital():
                 except:
                     error_times += 1
                     logger.error(traceback.format_exc())
+                    _ = await getXueQiuCookie()
                 await asyncio.sleep(5)
 
     except:

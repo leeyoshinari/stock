@@ -4,7 +4,7 @@
 
 import os
 import logging.handlers
-from settings import BASE_PATH, LOGGER_LEVEL
+from settings import BASE_PATH, LOGGER_LEVEL, RUN_ENV
 
 
 log_path = os.path.join(BASE_PATH, 'logs')
@@ -26,6 +26,7 @@ logger.setLevel(level=log_level.get(LOGGER_LEVEL))
 file_handler = logging.handlers.TimedRotatingFileHandler(
     os.path.join(log_path, 'run.log'), when='midnight', interval=1, backupCount=15, encoding='utf-8')
 file_handler.suffix = '%Y-%m-%d'
-# file_handler = logging.StreamHandler()
+if RUN_ENV != 'prod':
+    file_handler = logging.StreamHandler()
 file_handler.setFormatter(formatter)
 logger.addHandler(file_handler)

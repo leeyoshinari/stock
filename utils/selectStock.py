@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 # Author: leeyoshinari
 
-import re
+import os
 import time
 import json
 import random
@@ -10,10 +10,11 @@ import logging
 import traceback
 from utils.http_client import http, cffi_request
 from utils.dispatcher import AsyncRoundRobinDispatcher
-from settings import HTTP_HOST_CLOUD, HTTP_HOST_VERCEL, HTTP_HOST_NETLIFY
+from settings import HTTP_HOST_CLOUD, HTTP_HOST_VERCEL, HTTP_HOST_NETLIFY, BASE_PATH
 
 
 logger = logging.getLogger(__name__)
+xueQiuCookiePath = os.path.join(BASE_PATH, 'xueqiu.txt')
 # 完整题材白名单（不可拆）
 FULL_TOPICS = {"虚拟现实", "增强现实", "混合现实", "工业互联网", "新能源车", "新材料"}
 # 词头无效词（仅能删在开头）
@@ -354,6 +355,31 @@ async def getStockDetailFromXueQiu(host: str, code: str) -> dict:
     return {'capital': capital, 'shares': shares, 'amount': amount, 'pe_ttm': pe_ttm, 'pb_ttm': pb_ttm, 'dividend_yield': dividend_yield}
 
 
+async def getXueQiuCookie() -> str:
+    header = {
+        "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
+        "accept-language": "zh-CN,zh;q=0.9",
+        "priority": "u=0, i",
+        "sec-ch-ua": '"Google Chrome";v="159", "Not/A)Brand";v="8", "Chromium";v="159"',
+        "sec-ch-ua-mobile": "?0",
+        "sec-ch-ua-platform": '"macOS"',
+        "sec-fetch-dest": "document",
+        "sec-fetch-mode": "navigate",
+        "sec-fetch-site": "none",
+        "sec-fetch-user": "?1",
+        "upgrade-insecure-requests": "1",
+        "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    }
+    codes = ['sz301660', 'sh603448', 'sz001381', 'sh688836', 'sz301677']
+    url = f'https://www.xueqiu.com/S/{codes[int(time.time()) % 5]}'
+    res = await cffi_request(url, headers=header)
+    cookie = "; ".join(f"{k}={v}" for k, v in res.cookies.items())
+    with open(xueQiuCookiePath, 'w', encoding='utf-8') as f:
+        f.write(cookie)
+    logger.info(f"Get XueQiu cookie success - {cookie}")
+    return cookie
+
+
 async def getStockDetailListFromXueQiu(host: str, page: int) -> list[dict]:
     """从雪球中获取股票数据，成交额、市值、市盈率, 一页一页的批量
 
@@ -361,9 +387,13 @@ async def getStockDetailListFromXueQiu(host: str, page: int) -> list[dict]:
 
     :params page: int 第几页
     """
+    if os.path.exists(xueQiuCookiePath):
+        with open(xueQiuCookiePath, 'r', encoding='utf-8') as f:
+            cookie = f.read()
+    else:
+        cookie = await getXueQiuCookie()
     result = []
-    header = {"host": "stock.xueqiu.com", "Referer": "https://www.xueqiu.com/",
-              "cookie": "cookiesu=141775365190148; device_id=8fc5b1eaa2f27255f3a57e733348dad7; xq_a_token=d503b3910f0762d59ff11336e26e4f451c79a533; xqat=d503b3910f0762d59ff11336e26e4f451c79a533; xq_r_token=c91675d78f7249547546a492cd800b47017c2fcb; xq_id_token=eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJ1aWQiOi0xLCJpc3MiOiJ1YyIsImV4cCI6MTc5NzkwMjg4NywiY3RtIjoxNzk1Njk0MjE5MDQ5LCJjaWQiOiJkOWQwbjRBWnVwIn0.XPG6HGrhCBK8XfgUepWjMSKJFLwJnEn04yfaQ50xAITQ1zGrLV2RscnGjrRcAZ6jXohv8xXQHRx-BI3xaI1KbpXH-0z3-RMovrGcBityHBS2_DoEJcRLunZBw73yiS2dhZ3UyT5JMvJF2UWt3lM8LvA2H9hSXdtz58Mhiu6aTxw6VnMfadVoedLcQVm4C84E_2MIoURshw5-ufNU9pHua0MVsOWxxog8MGgsymoRD1zB4YnM2qa0dTB13s57iC78AvFP4vT-FVJBVvPS1QCfDgsZdYdCBB9NP37HcgE_EJX1KAEB9E6SWVmeL8Bb_whqwI6idXChQOjhfmqA4T8UKA; HMACCOUNT=D4B8C27E984096B5; Hm_lpvt_1db88642e346389874251b5a1eded6e3=1795694277",
+    header = {"host": "stock.xueqiu.com", "Referer": "https://www.xueqiu.com/", "cookie": cookie,
               "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"}
     url = f"https://stock.xueqiu.com/v5/stock/screener/quote/list.json?page={page}&size=60&order=desc&order_by=percent&market=CN&type=sh_sz"
     if host and host.startswith('http'):

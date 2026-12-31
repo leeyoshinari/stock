@@ -263,14 +263,15 @@ def should_buy(code: str, data: list[dict], params: dict) -> Optional[dict]:
     }
 
 
-def should_sell(data: list[dict], trade_records: list[dict], position: dict, params: dict) -> Optional[dict]:
+def should_sell(data: list[dict], trade_records: list[dict], params: dict) -> Optional[dict]:
     """
     判断当天是否卖出。
     """
     day = data[-1]
 
     # 止损
-    stop_loss = calc_stop_loss(data, trade_records, position['price'], params)
+    cost = trade_records[0]['price'] * trade_records[0]['shares'] * (1 - params['fee_rate']) / trade_records[0]['shares']
+    stop_loss = calc_stop_loss(data, trade_records, cost, params)
 
     if stop_loss is not None:
         # 盘中跌破止损位
@@ -280,18 +281,18 @@ def should_sell(data: list[dict], trade_records: list[dict], position: dict, par
                 'reason': f'当前价格跌破止损位 {stop_loss}',
                 'stop_loss': stop_loss,
                 'price': day['current_price'],
-                'shares': position['shares']
+                'shares': trade_records[0]['shares']
             }
 
     # 盈利状态下跌破5日线止盈
-    profit_pct = (day['current_price'] - position['price']) / position['price']
+    profit_pct = (day['current_price'] - cost) / cost
     if day['current_price'] < day['ma_five'] and profit_pct > 0:
         return {
             'action': 'sell',
             'reason': f'当前盈利回撤跌破5日均线 {day["ma_five"]}',
             'stop_loss': stop_loss,
             'price': day['current_price'],
-            'shares': position['shares']
+            'shares': trade_records[0]['shares']
         }
 
     return None

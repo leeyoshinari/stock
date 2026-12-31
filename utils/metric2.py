@@ -41,10 +41,6 @@ DEFAULT_PARAMS = {
     'trail_activate_high': 0.05,   # 最高浮盈 >= 5%：切换为 3% 跟踪止损（给足空间）
     'trailing_drawdown_low_pct': 0.015,
     'trailing_drawdown_pct': 0.03,
-    # 盘中卖出时，当日涨幅 >= 该值视为涨停/强势封板，不卖让利润奔跑。
-    # 主板 0.098 即“接近涨停”；should_sell 无 code 参数无法区分板块，
-    # 引擎可对 30/68 个股把该值覆盖为 0.198。
-    'limit_up_hold_gain': 0.098,
 
     # ===== 成本 =====
     'fee_rate': 0.0015,            # 买卖合计成本，买入时全额计入持仓成本（保守口径）
@@ -134,8 +130,6 @@ def calc_stop_loss(data: list[dict], trade_records: list[dict], cost_price: floa
          升档瞬间止损不下移（max 保护），且最高价快速抬升时 3% 档能给出更宽空间。
     注意：cost_price 应已含手续费（见 calc_position）。
     """
-    if not data or cost_price <= 0:
-        return 0.0
     hard = cost_price * (1 - params['max_loss_pct'])
     if not trade_records:
         return round(hard, 2)
@@ -163,7 +157,7 @@ def calc_stop_loss(data: list[dict], trade_records: list[dict], cost_price: floa
             cand = highest * (1 - params['trailing_drawdown_low_pct'])
         else:
             continue
-        if cand > stop:                      # 只上移，升档瞬间不下调
+        if cand > stop:
             stop = cand
     return round(stop, 2)
 
@@ -195,7 +189,6 @@ def should_buy(code: str, data: list[dict], params: dict) -> Optional[dict]:
         return None
 
     # 涨停封板买不进：按板块精确涨停价判断（替代原 9.8% 粗糙阈值；
-    # 原 startswith("5") 把沪市ETF当20%的错误随ETF一起移除）
     ratio = 0.198 if code.startswith(('30', '68')) else 0.098
     limit_up = day['last_price'] * (1 + ratio)
     if day['current_price'] >= limit_up:
@@ -236,26 +229,34 @@ def should_buy(code: str, data: list[dict], params: dict) -> Optional[dict]:
     if day['diff'] - day['dea'] <= prev['diff'] - prev['dea']:
         return None
 
-    # 计算股数：向下取整保证不超预算（原 round 四舍五入可能超预算，且可能算出0股仍返回buy）
-    amount, price = params['base_amount'], day['current_price']
-    if code.startswith('68'):                # 科创板：200股起，1股递增
-        shares = int(amount // price)
+    # 计算股数：向下取整保证不超预算
+    if code.startswith('68'):
+        shares = int(int(params['base_amount'] / (day['current_price'] * 200), 0) * 200)
         if shares < 200:
             return None
-    else:                                    # 其余：100股整数倍
-        shares = int(amount // (price * 100)) * 100
+    else:
+        shares = int(round(params['base_amount'] / (day['current_price'] * 100), 0) * 100)
         if shares < 100:
             return None
 
+    new_record = [{
+        'create_time': day['day'],
+        'price': day['current_price'],
+        'shares': shares,
+        'status': 'buy'
+    }]
+    cost = day['current_price'] * shares * (1 - params['fee_rate']) / shares
+    new_stop_loss = calc_stop_loss(data, new_record, cost, params)
     return {
         'action': 'buy',
-        'reason': f'连跌后低点({data[pivot]["day"]})缩量放量反弹',
-        'price': price,
+        'reason': f'连跌后低点({data[pivot]["day"]})放量反弹',
+        'price': day['current_price'],
         'shares': shares,
+        'stop_loss': new_stop_loss
     }
 
 
-def should_sell(data: list[dict], trade_records: list[dict], position: dict, params: dict) -> Optional[dict]:
+def should_sell(data: list[dict], trade_records: list[dict], params: dict) -> Optional[dict]:
     """
     判断是否卖出（全部清仓）。盘中轮询调用（如10:30起每小时一次，收盘前10分钟最后一次）。
     data[-1] 为当日实时 bar。优先级：止损 > 时间止损 > 盈利跌破5日线。
@@ -266,22 +267,11 @@ def should_sell(data: list[dict], trade_records: list[dict], position: dict, par
          跌破后已收回时最新价高于止损价（卖得更好，不假设能按止损价成交）；
       3. 时间止损语义明确化：持有 >= default_hold_days 个交易日仍亏损 -> 市价离场
          （原代码 highest*(1-3%) 与注释矛盾，且可能把止损抬到现价上方，已移除）；
-      4. 当日涨幅 >= limit_up_hold_gain 视为涨停/强势封板，不卖让利润奔跑
-         （should_sell 无 code 参数，引擎可对 30/68 覆盖该参数为 0.198）。
     跌停封板能否成交属于撮合层问题，由引擎处理，此处不重复判断。
     """
-    if not data or not position:
-        return None
-    shares, cost = position.get('shares', 0), position.get('price', 0)
-    if shares <= 0 or cost <= 0:
-        return None
+    cost = trade_records[0]['price'] * trade_records[0]['shares'] * (1 - params['fee_rate']) / trade_records[0]['shares']
     day = data[-1]
     if day['last_price'] <= 0:
-        return None
-
-    # 涨停/强势封板不卖（主板≈涨停；20%板引擎可覆盖参数为0.198）
-    gain = (day['current_price'] - day['last_price']) / day['last_price']
-    if gain >= params['limit_up_hold_gain']:
         return None
 
     stop = calc_stop_loss(data, trade_records, cost, params)
@@ -289,12 +279,12 @@ def should_sell(data: list[dict], trade_records: list[dict], position: dict, par
 
     reason = None
     # 1) 止损：日内最低价曾触及止损位即触发（含轮询间隔的跌破），按最新价成交
-    if stop > 0 and day['min_price'] <= stop:
+    if day['current_price'] <= stop:
         reason = f'盘中跌破止损位 {stop}'
     else:
         # 2) 时间止损：反弹策略讲究快，持有N天仍不盈利直接离场
-        entry_idx = find_date_index(data, trade_records[0]['create_time']) if trade_records else -1
-        hold_days = len(data) - 1 - entry_idx if entry_idx >= 0 else 0
+        entry_idx = find_date_index(data, trade_records[0]['create_time'])
+        hold_days = len(data) - 1 - entry_idx
         if hold_days >= params['default_hold_days'] and profit < 0:
             reason = f'持有{hold_days}天仍亏损，时间止损离场'
         # 3) 盈利状态跌破5日线止盈（盘中5日线为含最新价的动态值）
@@ -308,5 +298,5 @@ def should_sell(data: list[dict], trade_records: list[dict], position: dict, par
         'reason': reason,
         'stop_loss': stop,
         'price': day['current_price'],
-        'shares': shares,
+        'shares': trade_records[0]['shares'],
     }

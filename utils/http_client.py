@@ -4,12 +4,13 @@
 
 import aiohttp
 import asyncio
+from multidict import CIMultiDictProxy
 from typing import Optional, Any, Union
 from curl_cffi.requests import AsyncSession, Response
 
 
 class HttpResponse:
-    def __init__(self, *, url: str, status: int, headers: dict, text: str, content: bytes):
+    def __init__(self, *, url: str, status: int, headers: CIMultiDictProxy, text: str, content: bytes):
         self.url = url
         self.status_code = status
         self.headers = headers
@@ -51,7 +52,7 @@ class HttpClient:
         if self.session and not self.session.closed:
             await self.session.close()
 
-    async def request(self, method: str, url: str, *, params=None, data=None, json_data=None, headers=None, **kwargs) -> HttpResponse:
+    async def request(self, method: str, url: str, *, params=None, data=None, json_data=None, headers=None, allow_redirects: bool = True, **kwargs) -> HttpResponse:
         await self.start()
         for attempt in range(self.retry + 1):
             try:
@@ -62,6 +63,7 @@ class HttpClient:
                     data=data,
                     json=json_data,
                     headers=headers,
+                    allow_redirects=allow_redirects,
                     **kwargs,
                 ) as resp:
 
@@ -71,7 +73,7 @@ class HttpClient:
                     return HttpResponse(
                         url=str(resp.url),
                         status=resp.status,
-                        headers=dict(resp.headers),
+                        headers=resp.headers,
                         text=text,
                         content=content,
                     )
